@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    {"id": "yrs-prod", "name": "野人说 Prod", "group": "野人说", "region": "北京", "regionCode": "CN", "token": "REPLACE_WITH_UNIQUE_RANDOM_TOKEN"},
+    {"id": "yrs-sandbox", "name": "野人说 Sandbox", "group": "野人说", "region": "北京", "regionCode": "CN", "token": "REPLACE_WITH_DIFFERENT_RANDOM_TOKEN"},
+    {"id": "oracle-amd-1", "name": "Oracle AMD-1", "group": "Oracle Cloud", "region": "大阪", "regionCode": "JP", "token": "REPLACE_WITH_DIFFERENT_RANDOM_TOKEN"},
+    {"id": "oracle-amd-2", "name": "Oracle AMD-2", "group": "Oracle Cloud", "region": "大阪", "regionCode": "JP", "token": "REPLACE_WITH_DIFFERENT_RANDOM_TOKEN"},
+    {"id": "bandwagon", "name": "Bandwagon", "group": "Bandwagon", "region": "洛杉矶", "regionCode": "US", "token": "REPLACE_WITH_DIFFERENT_RANDOM_TOKEN"}
+  ]
+}

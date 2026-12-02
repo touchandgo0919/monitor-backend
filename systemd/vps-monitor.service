@@ -1,0 +1,21 @@
+[Unit]
+Description=VPS Monitor dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=vps-monitor
+Group=vps-monitor
+Environment=VPS_MONITOR_CONFIG=/etc/vps-monitor/config.json
+Environment=VPS_MONITOR_DB=/var/lib/vps-monitor/metrics.db
+ExecStart=/usr/bin/python3 /opt/vps-monitor/server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vps-monitor
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

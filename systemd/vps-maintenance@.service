@@ -1,0 +1,12 @@
+[Unit]
+Description=VPS maintenance (%i)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/vps-monitor-agent/maintenance.py %i
+TimeoutStartSec=20min
+Nice=10
+IOSchedulingClass=idle
+StateDirectory=vps-monitor-maintenance
+NoNewPrivileges=true

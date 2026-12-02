@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh VPS Monitor scheduled task snapshot
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=vps-monitor-tasks.service
+
+[Install]
+WantedBy=timers.target

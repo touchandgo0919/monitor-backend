@@ -1,0 +1,15 @@
+[Unit]
+Description=Collect safe timer and cron status for VPS Monitor
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/vps-monitor-agent/task_probe.py
+RuntimeDirectory=vps-monitor-agent
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/vps-monitor-agent
+PrivateTmp=true

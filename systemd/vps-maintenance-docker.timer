@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily conservative Docker cache cleanup
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=10min
+Persistent=false
+Unit=vps-maintenance@docker.service
+
+[Install]
+WantedBy=timers.target
