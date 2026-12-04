@@ -53,10 +53,10 @@ def container_log_size():
 
 
 def docker_cleanup():
-    cache = reclaimed(run(['docker', 'builder', 'prune', '--force', '--filter', 'until=168h']))
-    cutoff = (datetime.datetime.utcnow() - datetime.timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    cache = reclaimed(run(['docker', 'builder', 'prune', '--force', '--filter', 'until=24h']))
+    cutoff = (datetime.datetime.utcnow() - datetime.timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
     images = reclaimed(run(['docker', 'image', 'prune', '--force', '--filter', 'until=' + cutoff]))
-    return '构建缓存释放 %s；悬空镜像释放 %s；保留在用容器、卷和已标记镜像' % (human_bytes(cache), human_bytes(images))
+    return '清理超过 24 小时的构建缓存与悬空镜像：缓存释放 %s；镜像释放 %s；保留容器、卷和已标记镜像' % (human_bytes(cache), human_bytes(images))
 
 
 def logs_cleanup():

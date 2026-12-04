@@ -9,7 +9,7 @@ Python 标准库实现的监控 API 与 Linux 采集器，无数据库服务器�
 | `server.py` | 仅监听 `127.0.0.1:18080`；管理员认证、静态资源、指标与任务 API |
 | `agent.py` | 每 10 秒读取 `/proc`、根分区和默认网卡，向服务端主动上报 |
 | `task_probe.py` | 采集 systemd timer 与 cron 状态，写到 `/run/vps-monitor-agent/tasks.json` |
-| `maintenance.py` | 野人说机器的 Docker 缓存与系统日志保守清理 |
+| `maintenance.py` | Docker 构建缓存、悬空镜像与系统日志的保守清理 |
 | `systemd/`、`nginx/` | 当前部署使用的服务单元、定时器和反向代理模板 |
 
 | 路径 | 访问方式 |
@@ -48,7 +48,7 @@ curl -fsS http://127.0.0.1:18080/healthz
 
 首次安装还需要创建非特权服务账号、部署 `systemd/` 和 `nginx/vps-monitor.conf`、配置 HTTPS 证书、Home 同源授权桥，并以最小权限创建 `/etc/vps-monitor/config.json` 与 `/etc/vps-monitor-agent.env`。不要覆盖已有生产配置或密钥。Nginx 只代理到本机 API；采集器由各机器主动出站连接，不需要在被监控机器开放入站端口。
 
-野人说 Prod 和 Sandbox 可启用 `vps-maintenance-docker.timer` 与 `vps-maintenance-logs.timer`。前者清理 7 天以上的 Docker 构建缓存和悬空镜像，保留运行容器、卷和已标记镜像；后者执行 logrotate，并把 journal 归档日志控制在 30 天、1 GB 内。结果摘要写在 `/var/lib/vps-monitor-maintenance/`。
+所有安装 Docker 的 VPS 启用 `vps-maintenance-docker.timer`，每天当地时间 04:30（随机延迟最多 10 分钟）清理超过 24 小时、未被容器使用的 Docker 构建缓存和悬空镜像。保留容器、卷和已标记镜像；不执行 `docker system prune -a`。野人说 Prod 和 Sandbox 另启用 `vps-maintenance-logs.timer`，执行 logrotate，并把 journal 归档日志控制在 30 天、1 GB 内。结果摘要写在 `/var/lib/vps-monitor-maintenance/`，由任务探针展示。
 
 ## 检查
 
