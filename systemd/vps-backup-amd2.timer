@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted Oracle AMD-2 backup
+
+[Timer]
+OnCalendar=*-*-* 05:10:00
+RandomizedDelaySec=15min
+Persistent=true
+Unit=vps-backup@amd2.service
+
+[Install]
+WantedBy=timers.target

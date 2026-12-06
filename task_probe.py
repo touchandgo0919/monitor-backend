@@ -52,11 +52,13 @@ def timer_schedule(unit):
 
 
 def maintenance_result(service):
-    if service not in ('vps-maintenance@docker.service', 'vps-maintenance@logs.service'):
+    backup = service in ('vps-backup@amd1.service', 'vps-backup@amd2.service')
+    if not backup and service not in ('vps-maintenance@docker.service', 'vps-maintenance@logs.service'):
         return None
     mode = 'docker' if '@docker' in service else 'logs'
+    path = '/var/lib/vps-backup/result.json' if backup else '/var/lib/vps-monitor-maintenance/' + mode + '.json'
     try:
-        with open('/var/lib/vps-monitor-maintenance/' + mode + '.json') as f:
+        with open(path) as f:
             result = json.load(f)
         if result.get('status') in ('success', 'failed') and isinstance(result.get('finishedAt'), (int, float)):
             return result
@@ -108,7 +110,9 @@ def systemd_tasks():
         else:
             exit_code = int(s['ExecMainStatus']) if s.get('ExecMainStatus', '').isdigit() and last_run else None
         triggered = epoch(t.get('LastTriggerUSec'))
-        if service in ('vps-maintenance@docker.service', 'vps-maintenance@logs.service') and triggered and (not result or triggered > result['finishedAt'] + 5):
+        tracked = service in ('vps-maintenance@docker.service', 'vps-maintenance@logs.service',
+                              'vps-backup@amd1.service', 'vps-backup@amd2.service')
+        if tracked and triggered and (not result or triggered > result['finishedAt'] + 5):
             status = 'running' if time.time() - triggered < 1200 else 'failed'
             last_run = triggered
             detail = '定时器已触发，尚未收到本次执行结果'

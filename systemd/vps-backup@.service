@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypted Oracle VPS backup (%i)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/vps-monitor-agent/backup.py %i
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+StateDirectory=vps-backup
+NoNewPrivileges=true

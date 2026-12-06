@@ -10,6 +10,7 @@ Python 标准库实现的监控 API 与 Linux 采集器，无数据库服务器�
 | `agent.py` | 每 10 秒读取 `/proc`、根分区和默认网卡，向服务端主动上报 |
 | `task_probe.py` | 采集 systemd timer 与 cron 状态，写到 `/run/vps-monitor-agent/tasks.json` |
 | `maintenance.py` | Docker 构建缓存、悬空镜像与系统日志的保守清理 |
+| `backup.py` | Oracle AMD-1/2 应用数据快照、age 加密和可选 R2 异地上传 |
 | `systemd/`、`nginx/` | 当前部署使用的服务单元、定时器和反向代理模板 |
 
 | 路径 | 访问方式 |
@@ -49,6 +50,19 @@ curl -fsS http://127.0.0.1:18080/healthz
 首次安装还需要创建非特权服务账号、部署 `systemd/` 和 `nginx/vps-monitor.conf`、配置 HTTPS 证书、Home 同源授权桥，并以最小权限创建 `/etc/vps-monitor/config.json` 与 `/etc/vps-monitor-agent.env`。不要覆盖已有生产配置或密钥。Nginx 只代理到本机 API；采集器由各机器主动出站连接，不需要在被监控机器开放入站端口。
 
 所有安装 Docker 的 VPS 启用 `vps-maintenance-docker.timer`，每天当地时间 04:30（随机延迟最多 10 分钟）清理超过 24 小时、未被容器使用的 Docker 构建缓存和悬空镜像。保留容器、卷和已标记镜像；不执行 `docker system prune -a`。野人说 Prod 和 Sandbox 另启用 `vps-maintenance-logs.timer`，执行 logrotate，并把 journal 归档日志控制在 30 天、1 GB 内。结果摘要写在 `/var/lib/vps-monitor-maintenance/`，由任务探针展示。
+
+## Oracle 备份
+
+AMD-1 每天 05:10（大阪时间）备份 3x-ui SQLite 快照、服务配置及证书。AMD-2 同时段备份两个 PostgreSQL 实例的逻辑导出、Home 与监控 SQLite 快照、Redis RDB、MinIO/上传文件，以及恢复所需的应用配置。定时器有最多 15 分钟的随机延迟。所有数据先用独立的 age 公钥加密，本机只保留最近 7 份加密归档；私钥不存放在任何被备份 VPS。备份脚本不会清理数据库、容器或卷。
+
+`/etc/vps-backup/recipient.txt` 仅含 age 公钥；`/var/lib/vps-backup/archives/` 存加密文件。配置 R2 时，`/etc/vps-backup/rclone.conf` 应是权限 0600 的 rclone S3 配置，remote 名称为 `r2`，使用 Cloudflare R2 的 S3 endpoint 与仅限目标 bucket 的凭据；`/etc/vps-backup/target.json` 内容形如 `{"remote":"r2:bucket-name/"}`，权限 0600。两台机器应使用不同的对象前缀。R2 未配置或上传失败时，`/var/lib/vps-backup/result.json` 会写 `failed`，监控面板的对应定时任务显示异地备份未完成；仅有本机归档不算成功。
+
+恢复时先从 R2 下载相应 `.tar.gz.age`，在可信设备上以独立 age 私钥解密，再检查 `manifest.json` 的节点与日期。SQLite 文件是在线快照；PostgreSQL 为 `pg_dumpall` 逻辑导出；Redis 是 `SAVE` 生成的 RDB。恢复生产前先在隔离环境验证，尤其要核对应用版本和数据库主版本。不要把 age 私钥、R2 凭据、明文归档或数据库导出提交到 Git。
+
+```sh
+age -d -i /path/to/identity.txt -o backup.tar.gz amd2-YYYYMMDDTHHMMSSZ.tar.gz.age
+tar -tzf backup.tar.gz | head
+```
 
 ## 检查
 
