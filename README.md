@@ -57,6 +57,8 @@ AMD-1 每天 05:10（大阪时间）备份 3x-ui SQLite 快照、服务配置及
 
 `/etc/vps-backup/recipient.txt` 仅含 age 公钥；`/var/lib/vps-backup/archives/` 存加密文件。配置 R2 时，`/etc/vps-backup/rclone.conf` 应是权限 0600 的 rclone S3 配置，remote 名称为 `r2`，使用 Cloudflare R2 的 S3 endpoint 与仅限目标 bucket 的凭据；`/etc/vps-backup/target.json` 内容形如 `{"remote":"r2:bucket-name/"}`，权限 0600。两台机器应使用不同的对象前缀。R2 未配置或上传失败时，`/var/lib/vps-backup/result.json` 会写 `failed`，监控面板的对应定时任务显示异地备份未完成；仅有本机归档不算成功。
 
+R2 备份桶使用 Standard 存储类，生命周期规则在 30 天后删除对象。脚本在上传前查询整个备份桶大小，限制单份归档 250 MB、备份桶加本次归档 2 GB；查询失败时拒绝上传，任务在监控中显示失败。这是备份桶的容量保护，不是 Cloudflare 账户的 10 GB 硬配额：其他存储桶（如 Starbud）、并发上传、R2 计费操作及生命周期延迟仍可能产生费用。Cloudflare 账户另设置美元用量提醒，提醒本身不会阻止计费。容量保护与备份连续性冲突时，先处理数据增长或调整备份方案，再恢复异地上传。
+
 恢复时先从 R2 下载相应 `.tar.gz.age`，在可信设备上以独立 age 私钥解密，再检查 `manifest.json` 的节点与日期。SQLite 文件是在线快照；PostgreSQL 为 `pg_dumpall` 逻辑导出；Redis 是 `SAVE` 生成的 RDB。恢复生产前先在隔离环境验证，尤其要核对应用版本和数据库主版本。不要把 age 私钥、R2 凭据、明文归档或数据库导出提交到 Git。
 
 ```sh

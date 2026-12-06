@@ -28,6 +28,8 @@ RECIPIENT = Path('/etc/vps-backup/recipient.txt')
 RCLONE_CONFIG = Path('/etc/vps-backup/rclone.conf')
 TARGET = Path('/etc/vps-backup/target.json')
 MAX_LOCAL_ARCHIVES = 7
+MAX_REMOTE_BYTES = 2_000_000_000
+MAX_ARCHIVE_BYTES = 250_000_000
 
 
 class BackupError(Exception):
@@ -162,15 +164,28 @@ def encrypted_archive(node, source, work):
 
 def upload(archive, node):
     if not RCLONE_CONFIG.is_file() or not TARGET.is_file():
-        return False
+        return None
     with TARGET.open() as file:
         target = json.load(file)
     remote = target.get('remote', '')
     if not isinstance(remote, str) or not remote.startswith('r2:') or not remote.endswith('/'):
         raise BackupError('R2 目标配置无效')
+    size = archive.stat().st_size
+    if size > MAX_ARCHIVE_BYTES:
+        raise BackupError('单份备份超过 250 MB 门槛；已停止 R2 上传')
+    try:
+        usage = json.loads(command(['rclone', '--config', str(RCLONE_CONFIG), 'size',
+                                    remote, '--json'], 'R2 容量查询', timeout=300))
+        used = usage['bytes']
+    except (KeyError, TypeError, ValueError) as error:
+        raise BackupError('R2 容量结果无效') from error
+    if not isinstance(used, int) or used < 0:
+        raise BackupError('R2 容量结果无效')
+    if used + size > MAX_REMOTE_BYTES:
+        raise BackupError('R2 备份桶将超过 2 GB 门槛；已停止上传')
     command(['rclone', '--config', str(RCLONE_CONFIG), 'copyto', str(archive),
              remote + node + '/' + archive.name], 'R2 上传', timeout=1200)
-    return True
+    return used + size
 
 
 def prune_local(node):
@@ -208,17 +223,18 @@ def main(node):
                 json.dump({'node': node, 'createdAt': time.time(), 'format': 1}, file)
             archive = encrypted_archive(node, snapshot, work)
         prune_local(node)
-        offsite = upload(archive, node)
+        remote_bytes = upload(archive, node)
         size = archive.stat().st_size
-        if offsite:
-            write_result(started, 'success', '加密备份已上传 R2，%d KB；本地保留最近 %d 份' %
-                         ((size + 1023) // 1024, MAX_LOCAL_ARCHIVES), size, True)
+        if remote_bytes is not None:
+            write_result(started, 'success', '已上传 R2，单份 %d KB；备份桶约 %d MB / 2000 MB' %
+                         ((size + 1023) // 1024, (remote_bytes + 999999) // 1000000), size, True)
             return 0
         write_result(started, 'failed', '本地加密备份完成，%d KB；R2 尚未配置，异地备份未完成' %
                      ((size + 1023) // 1024), size)
         return 2
     except (BackupError, OSError, sqlite3.Error, json.JSONDecodeError) as error:
-        write_result(started, 'failed', '备份失败：%s' % error)
+        size = archive.stat().st_size if 'archive' in locals() and archive.is_file() else 0
+        write_result(started, 'failed', '备份失败：%s' % error, size)
         return 1
 
 
